@@ -282,14 +282,14 @@ export function createTutorial(rootEl, store, canvas) {
     if (stepCompleted) return;
     stepCompleted = true;
     render();
-    showToast(`✓ ${step.successText || 'Step complete!'}`, 'success', 2000);
+    showToast(`✓ ${step.successText || 'Step complete!'}`, 'success', 2600);
 
     const scheduleAdvance = () => {
       clearTimeout(advanceTimer);
       advanceTimer = setTimeout(() => {
         if (!active) return;
         if (stepIndex < STEPS.length - 1) goToStep(stepIndex + 1);
-      }, 1050);
+      }, 2300);
     };
 
     // If user just created a node and the inline editor opened so they can type a name,
