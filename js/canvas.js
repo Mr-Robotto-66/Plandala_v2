@@ -174,9 +174,14 @@ export function createCanvas(hostEl, store) {
       const sw = a.strokeWidth || 2;
       let inner = '';
       if (a.type === 'rect') {
-        inner = `<rect x="${a.x}" y="${a.y}" width="${Math.max(4, a.width || 100)}" height="${Math.max(4, a.height || 60)}" rx="8" fill="${a.fill || 'none'}" stroke="${stroke}" stroke-width="${sw}" ${dash} opacity="${op}"/>`;
+        const w = Math.max(4, a.width || 100);
+        const h = Math.max(4, a.height || 60);
+        inner = `<rect x="${a.x}" y="${a.y}" width="${w}" height="${h}" rx="8" fill="${a.fill || 'none'}" stroke="${stroke}" stroke-width="${sw}" ${dash} opacity="${op}"/>
+                 <rect x="${a.x}" y="${a.y}" width="${w}" height="${h}" rx="8" fill="none" stroke="transparent" stroke-width="14"/>`;
       } else if (a.type === 'circle') {
-        inner = `<circle cx="${a.x}" cy="${a.y}" r="${Math.max(4, a.radius || 40)}" fill="${a.fill || 'none'}" stroke="${stroke}" stroke-width="${sw}" ${dash} opacity="${op}"/>`;
+        const r = Math.max(4, a.radius || 40);
+        inner = `<circle cx="${a.x}" cy="${a.y}" r="${r}" fill="${a.fill || 'none'}" stroke="${stroke}" stroke-width="${sw}" ${dash} opacity="${op}"/>
+                 <circle cx="${a.x}" cy="${a.y}" r="${r}" fill="none" stroke="transparent" stroke-width="14"/>`;
       } else if (a.type === 'line') {
         inner = `<line x1="${a.x}" y1="${a.y}" x2="${a.x2 ?? a.x + 80}" y2="${a.y2 ?? a.y}" stroke="${stroke}" stroke-width="${sw}" ${dash} opacity="${op}" stroke-linecap="round"/>
                  <line x1="${a.x}" y1="${a.y}" x2="${a.x2 ?? a.x + 80}" y2="${a.y2 ?? a.y}" stroke="transparent" stroke-width="14"/>`;
@@ -308,7 +313,47 @@ export function createCanvas(hostEl, store) {
   }
 
   function renderOverlay() {
+    const state = store.getState();
     let html = '';
+
+    // Draggable resize / endpoint handles for a single selected annotation (rendered on top of nodes/links)
+    if (state.mode === 'edit' && state.selectedAnnotationIds.size === 1 && state.selectedNodeIds.size === 0) {
+      const annId = [...state.selectedAnnotationIds][0];
+      const a = state.doc.annotations.find(x => x.id === annId);
+      if (a) {
+        const aid = escapeHtml(a.id);
+        if (a.type === 'rect') {
+          const w = Math.max(4, a.width || 100);
+          const h = Math.max(4, a.height || 60);
+          const corners = [
+            ['nw', a.x, a.y],
+            ['ne', a.x + w, a.y],
+            ['sw', a.x, a.y + h],
+            ['se', a.x + w, a.y + h]
+          ];
+          for (const [key, cx, cy] of corners) {
+            html += `<rect class="ann-handle" data-ann-id="${aid}" data-ann-handle="${key}" x="${cx - 5}" y="${cy - 5}" width="10" height="10" rx="2.5"><title>Drag to resize box</title></rect>`;
+          }
+        } else if (a.type === 'circle') {
+          const r = Math.max(4, a.radius || 40);
+          const pts = [
+            ['n', a.x, a.y - r],
+            ['e', a.x + r, a.y],
+            ['s', a.x, a.y + r],
+            ['w', a.x - r, a.y]
+          ];
+          for (const [key, cx, cy] of pts) {
+            html += `<circle class="ann-handle" data-ann-id="${aid}" data-ann-handle="${key}" cx="${cx}" cy="${cy}" r="5.5"><title>Drag to resize circle</title></circle>`;
+          }
+        } else if (a.type === 'line') {
+          const x2 = a.x2 ?? a.x + 80;
+          const y2 = a.y2 ?? a.y;
+          html += `<circle class="ann-handle" data-ann-id="${aid}" data-ann-handle="start" cx="${a.x}" cy="${a.y}" r="6"><title>Drag start point (hold Shift to snap angle)</title></circle>`;
+          html += `<circle class="ann-handle" data-ann-id="${aid}" data-ann-handle="end" cx="${x2}" cy="${y2}" r="6"><title>Drag end point (hold Shift to snap angle)</title></circle>`;
+        }
+      }
+    }
+
     for (const g of activeGuides) {
       if (g.orientation === 'v') {
         html += `<line class="align-guide-line" x1="${g.x}" y1="${g.y1}" x2="${g.x}" y2="${g.y2}" />`;
@@ -517,6 +562,25 @@ export function createCanvas(hostEl, store) {
       const { w, h } = getNodeDimensions(node, state.doc);
       store.pushSnapshotNow();
       interaction = { type: 'resize-node', nodeId, startWorld: world, origW: w, origH: h };
+      return;
+    }
+
+    // 2b. Annotation resize / endpoint handle
+    if (state.mode === 'edit' && target.classList.contains('ann-handle')) {
+      e.stopPropagation();
+      svg.setPointerCapture(e.pointerId);
+      const annId = target.getAttribute('data-ann-id');
+      const handle = target.getAttribute('data-ann-handle');
+      const ann = state.doc.annotations.find(a => a.id === annId);
+      if (!ann) return;
+      store.pushSnapshotNow();
+      interaction = {
+        type: 'resize-ann',
+        annId,
+        handle,
+        annType: ann.type,
+        orig: { x: ann.x, y: ann.y, width: ann.width || 100, height: ann.height || 60, radius: ann.radius || 40, x2: ann.x2 ?? ann.x + 80, y2: ann.y2 ?? ann.y }
+      };
       return;
     }
 
@@ -749,6 +813,48 @@ export function createCanvas(hostEl, store) {
       const newW = Math.max(64, Math.min(380, Math.round(interaction.origW + dx * 2)));
       const newH = Math.max(36, Math.min(260, Math.round(interaction.origH + dy * 2)));
       store.updateNode(interaction.nodeId, { width: newW, height: newH }, { pushHistory: false });
+      return;
+    }
+
+    if (interaction.type === 'resize-ann') {
+      const snapVal = (v) => {
+        if (state.doc.settings.snapToGrid && state.doc.settings.gridSize > 1) {
+          const g = state.doc.settings.gridSize;
+          return Math.round(v / g) * g;
+        }
+        return Math.round(v);
+      };
+      const o = interaction.orig;
+      if (interaction.annType === 'rect') {
+        const anchorX = (interaction.handle === 'nw' || interaction.handle === 'sw') ? (o.x + o.width) : o.x;
+        const anchorY = (interaction.handle === 'nw' || interaction.handle === 'ne') ? (o.y + o.height) : o.y;
+        const px = snapVal(world.x);
+        const py = snapVal(world.y);
+        const x = Math.min(anchorX, px);
+        const y = Math.min(anchorY, py);
+        const width = Math.max(16, Math.abs(px - anchorX));
+        const height = Math.max(16, Math.abs(py - anchorY));
+        store.updateAnnotation(interaction.annId, { x, y, width, height }, { pushHistory: false });
+      } else if (interaction.annType === 'circle') {
+        const rawR = Math.hypot(world.x - o.x, world.y - o.y);
+        const radius = Math.max(10, snapVal(rawR));
+        store.updateAnnotation(interaction.annId, { radius }, { pushHistory: false });
+      } else if (interaction.annType === 'line') {
+        const anchor = interaction.handle === 'start' ? { x: o.x2, y: o.y2 } : { x: o.x, y: o.y };
+        let px = snapVal(world.x);
+        let py = snapVal(world.y);
+        if (e.shiftKey) {
+          // Snap angle to nearest 45 degrees
+          const dx = world.x - anchor.x;
+          const dy = world.y - anchor.y;
+          const dist = Math.hypot(dx, dy);
+          const angle = Math.round(Math.atan2(dy, dx) / (Math.PI / 4)) * (Math.PI / 4);
+          px = Math.round(anchor.x + Math.cos(angle) * dist);
+          py = Math.round(anchor.y + Math.sin(angle) * dist);
+        }
+        const patch = interaction.handle === 'start' ? { x: px, y: py } : { x2: px, y2: py };
+        store.updateAnnotation(interaction.annId, patch, { pushHistory: false });
+      }
       return;
     }
 

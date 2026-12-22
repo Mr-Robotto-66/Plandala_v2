@@ -389,12 +389,28 @@
   fill: var(--accent);
 }
 
-.resize-handle {
+.resize-handle,
+.ann-handle {
   fill: var(--panel-solid);
   stroke: var(--selection-stroke);
   stroke-width: 2;
   cursor: nwse-resize;
 }
+
+.ann-handle:hover {
+  fill: var(--accent);
+}
+
+.ann-handle[data-ann-handle="ne"],
+.ann-handle[data-ann-handle="sw"] { cursor: nesw-resize; }
+.ann-handle[data-ann-handle="n"],
+.ann-handle[data-ann-handle="s"] { cursor: ns-resize; }
+.ann-handle[data-ann-handle="e"],
+.ann-handle[data-ann-handle="w"] { cursor: ew-resize; }
+.ann-handle[data-ann-handle="start"],
+.ann-handle[data-ann-handle="end"] { cursor: grab; }
+.ann-handle[data-ann-handle="start"]:active,
+.ann-handle[data-ann-handle="end"]:active { cursor: grabbing; }
 
 .link-hit {
   fill: none;

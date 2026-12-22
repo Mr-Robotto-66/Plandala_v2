@@ -194,6 +194,27 @@ export function createInspector(hostEl, store) {
             </div>
           </div>
         ` : `
+          ${ann.type === 'rect' ? `
+            <div class="field-row">
+              <div class="field-group">
+                <label class="field-label">Width (px)</label>
+                <input class="input" type="number" min="16" max="3000" value="${Math.round(ann.width || 100)}" data-ann-num="width">
+              </div>
+              <div class="field-group">
+                <label class="field-label">Height (px)</label>
+                <input class="input" type="number" min="16" max="3000" value="${Math.round(ann.height || 60)}" data-ann-num="height">
+              </div>
+            </div>
+          ` : ann.type === 'circle' ? `
+            <div class="field-group">
+              <label class="field-label">Radius (px)</label>
+              <input class="input" type="number" min="10" max="1500" value="${Math.round(ann.radius || 40)}" data-ann-num="radius">
+            </div>
+          ` : `
+            <div style="font-size:12px;color:var(--text-muted)">
+              Length: <strong>${Math.round(Math.hypot((ann.x2 ?? ann.x) - ann.x, (ann.y2 ?? ann.y) - ann.y))}px</strong> · Drag either endpoint on the canvas (hold Shift for 45°/90° snap).
+            </div>
+          `}
           <div class="field-row">
             <div class="field-group">
               <label class="field-label">Stroke Width</label>
