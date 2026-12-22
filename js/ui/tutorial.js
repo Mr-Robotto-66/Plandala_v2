@@ -1,6 +1,6 @@
 // Full Step-by-Step Interactive Spotlight Tutorial
 // Runs safely on an isolated sandbox copy — NEVER alters or risks the user's real diagrams!
-// Automatically detects task completion, celebrates with confirmation, and advances smoothly.
+// Detects task completion and highlights Next so users can advance at their own pace.
 
 import { buildApprovalWorkflow } from '../templates.js';
 import { showToast } from './toast.js';
@@ -22,7 +22,6 @@ const STEPS = [
     placement: 'above',
     actionHint: 'Try it: Click "+ Step" or double-click empty canvas.',
     successText: 'Nice! You added a new step.',
-    waitForInlineEditor: true,
     check: (state, base) => state.doc.nodes.length > base.nodeCount
   },
   {
@@ -107,7 +106,6 @@ export function createTutorial(rootEl, store, canvas) {
   let savedSnapshot = null;
   let baseline = null;
   let stepCompleted = false;
-  let advanceTimer = null;
 
   function captureBaseline() {
     const s = store.getState();
@@ -223,7 +221,7 @@ export function createTutorial(rootEl, store, canvas) {
           : 'Next →';
 
     const statusText = stepCompleted
-      ? `✓ ${step.successText || 'Well done!'} Moving to next step…`
+      ? `✓ ${step.successText || 'Well done!'} Click Next when ready.`
       : step.actionHint;
 
     rootEl.innerHTML = `
@@ -257,7 +255,6 @@ export function createTutorial(rootEl, store, canvas) {
   }
 
   function goToStep(nextIdx) {
-    clearTimeout(advanceTimer);
     stepCompleted = false;
     stepIndex = Math.max(0, Math.min(STEPS.length - 1, nextIdx));
     // Ensure clean mode/state when stepping between interactive tasks
@@ -278,34 +275,11 @@ export function createTutorial(rootEl, store, canvas) {
     requestAnimationFrame(() => render());
   }
 
-  function celebrateAndAdvance(step) {
+  function markStepCompleted(step) {
     if (stepCompleted) return;
     stepCompleted = true;
     render();
     showToast(`✓ ${step.successText || 'Step complete!'}`, 'success', 2600);
-
-    const scheduleAdvance = () => {
-      clearTimeout(advanceTimer);
-      advanceTimer = setTimeout(() => {
-        if (!active) return;
-        if (stepIndex < STEPS.length - 1) goToStep(stepIndex + 1);
-      }, 2300);
-    };
-
-    // If user just created a node and the inline editor opened so they can type a name,
-    // wait until they finish typing (Enter/blur) before advancing!
-    if (step.waitForInlineEditor) {
-      setTimeout(() => {
-        const ta = document.querySelector('.inline-editor-textarea');
-        if (ta) {
-          ta.addEventListener('blur', scheduleAdvance, { once: true });
-        } else {
-          scheduleAdvance();
-        }
-      }, 60);
-    } else {
-      scheduleAdvance();
-    }
   }
 
   store.subscribe((state, reason) => {
@@ -314,7 +288,7 @@ export function createTutorial(rootEl, store, canvas) {
     const step = STEPS[stepIndex];
     if (!step || typeof step.check !== 'function') return;
     if (step.check(state, baseline, reason)) {
-      celebrateAndAdvance(step);
+      markStepCompleted(step);
     }
   });
 
@@ -342,7 +316,6 @@ export function createTutorial(rootEl, store, canvas) {
 
   function stop() {
     if (!active) return;
-    clearTimeout(advanceTimer);
     active = false;
     stepCompleted = false;
     store.setTutorialActive(false);
