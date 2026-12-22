@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html lang="en" data-style="modern" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Plandala Viewer</title>
+  <script>
+    (function () {
+      var theme = null;
+      try { theme = localStorage.getItem('plandala-viewer-theme'); } catch (e) {}
+      if (theme === 'dark' || theme === 'light') {
+        document.documentElement.setAttribute('data-theme', theme);
+      }
+    })();
+  </script>
+  <link rel="stylesheet" href="./styles/tokens.css">
+  <link rel="stylesheet" href="./styles/toggle.css">
+  <link rel="stylesheet" href="./styles/viewer.css">
+</head>
+<body>
+  <div id="viewer-app" class="viewer-shell"></div>
+  <script src="./js/viewer-standalone.js"></script>
+</body>
+</html>

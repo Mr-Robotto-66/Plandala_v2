@@ -1,0 +1,451 @@
+/* ==========================================================================
+   Plandala v2 — Multi-Style Design System Tokens
+   Supports 3 visual styles × 2 color modes:
+     data-style="modern" | "neumorphic" | "warm"
+     data-theme="light"  | "dark"
+   ========================================================================== */
+
+:root {
+  color-scheme: light;
+
+  /* Typography */
+  --font-ui: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-heading: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-mono: 'JetBrains Mono', 'Fira Code', Consolas, monospace;
+
+  /* Radii */
+  --radius-xs: 6px;
+  --radius-sm: 8px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+  --radius-pill: 999px;
+
+  /* Motion */
+  --ease-ui: cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-ui:
+    box-shadow 0.2s var(--ease-ui),
+    background-color 0.2s var(--ease-ui),
+    border-color 0.2s var(--ease-ui),
+    color 0.2s var(--ease-ui),
+    transform 0.16s var(--ease-ui);
+
+  /* ---- Default: Modern Canvas (Light) ---- */
+  --surface: #f4f6fa;
+  --canvas-bg: #f8fafc;
+  --grid-dot: rgba(15, 23, 42, 0.14);
+
+  --panel-bg: rgba(255, 255, 255, 0.94);
+  --panel-solid: #ffffff;
+  --panel-border: rgba(15, 23, 42, 0.09);
+  --panel-shadow: 0 8px 28px rgba(15, 23, 42, 0.08), 0 1px 3px rgba(15, 23, 42, 0.05);
+  --panel-blur: 14px;
+
+  --header-bg: rgba(255, 255, 255, 0.92);
+  --header-shadow: 0 1px 0 rgba(15, 23, 42, 0.08);
+
+  --btn-bg: #ffffff;
+  --btn-bg-hover: #f1f5f9;
+  --btn-border: rgba(15, 23, 42, 0.12);
+  --btn-shadow: 0 1px 2px rgba(15, 23, 42, 0.05);
+  --btn-shadow-hover: 0 3px 8px rgba(15, 23, 42, 0.08);
+  --btn-shadow-active: inset 0 1px 3px rgba(15, 23, 42, 0.12);
+
+  --input-bg: #f8fafc;
+  --input-border: rgba(15, 23, 42, 0.14);
+  --input-shadow: inset 0 1px 2px rgba(15, 23, 42, 0.04);
+
+  /* Neumorphic shadow variables (also consumed by toggle.css) */
+  --neu-light: rgba(255, 255, 255, 0.85);
+  --neu-dark: rgba(148, 163, 184, 0.35);
+
+  /* Accent */
+  --accent: #4f46e5;
+  --accent-text: #4338ca;
+  --on-accent: #ffffff;
+  --accent-tint: color-mix(in srgb, var(--accent) 11%, var(--panel-solid));
+  --accent-glow: color-mix(in srgb, var(--accent) 32%, transparent);
+
+  /* Text */
+  --text-primary: #0f172a;
+  --text-secondary: #475569;
+  --text-muted: #64748b;
+
+  /* Status */
+  --success: #047857;
+  --warning: #b45309;
+  --error: #dc2626;
+  --info: #0369a1;
+
+  /* Canvas & Node styling */
+  --divider: rgba(15, 23, 42, 0.08);
+  --backdrop: rgba(15, 23, 42, 0.48);
+  --node-shadow: drop-shadow(0 3px 6px rgba(15, 23, 42, 0.12));
+  --node-shadow-selected: drop-shadow(0 6px 16px rgba(79, 70, 229, 0.28));
+  --guide-color: #ef4444;
+  --selection-fill: rgba(79, 70, 229, 0.10);
+  --selection-stroke: #4f46e5;
+  --port-bg: #ffffff;
+  --port-stroke: #4f46e5;
+  --link-label-bg: rgba(255, 255, 255, 0.92);
+  --link-label-border: rgba(15, 23, 42, 0.14);
+}
+
+/* ---- Modern Canvas (Dark) ---- */
+[data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #0f141e;
+  --canvas-bg: #0c111b;
+  --grid-dot: rgba(148, 163, 184, 0.17);
+
+  --panel-bg: rgba(23, 30, 44, 0.94);
+  --panel-solid: #171e2c;
+  --panel-border: rgba(148, 163, 184, 0.14);
+  --panel-shadow: 0 12px 32px rgba(0, 0, 0, 0.42), 0 1px 2px rgba(0, 0, 0, 0.3);
+
+  --header-bg: rgba(20, 27, 40, 0.94);
+  --header-shadow: 0 1px 0 rgba(148, 163, 184, 0.12);
+
+  --btn-bg: #1e2738;
+  --btn-bg-hover: #273247;
+  --btn-border: rgba(148, 163, 184, 0.16);
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
+  --btn-shadow-hover: 0 4px 12px rgba(0, 0, 0, 0.35);
+  --btn-shadow-active: inset 0 2px 4px rgba(0, 0, 0, 0.4);
+
+  --input-bg: #111827;
+  --input-border: rgba(148, 163, 184, 0.18);
+  --input-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.35);
+
+  --neu-light: rgba(54, 65, 86, 0.65);
+  --neu-dark: rgba(6, 9, 16, 0.65);
+
+  --accent: #818cf8;
+  --accent-text: #a5b4fc;
+  --on-accent: #0f141e;
+  --accent-tint: color-mix(in srgb, var(--accent) 16%, var(--panel-solid));
+  --accent-glow: color-mix(in srgb, var(--accent) 36%, transparent);
+
+  --text-primary: #f1f5f9;
+  --text-secondary: #cbd5e1;
+  --text-muted: #94a3b8;
+
+  --success: #34d399;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --info: #38bdf8;
+
+  --divider: rgba(148, 163, 184, 0.12);
+  --backdrop: rgba(2, 6, 23, 0.68);
+  --node-shadow: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.38));
+  --node-shadow-selected: drop-shadow(0 6px 18px rgba(129, 140, 248, 0.35));
+  --guide-color: #fb7185;
+  --selection-fill: rgba(129, 140, 248, 0.16);
+  --selection-stroke: #818cf8;
+  --port-bg: #171e2c;
+  --port-stroke: #a5b4fc;
+  --link-label-bg: rgba(23, 30, 44, 0.94);
+  --link-label-border: rgba(148, 163, 184, 0.22);
+}
+
+/* ==========================================================================
+   Style 2: Soft UI / Neumorphic (follows neumorphic-ui design contract)
+   One shared surface, paired top-left light & bottom-right dark shadows,
+   borderless raised/inset surfaces, amethyst accent verified >= 4.5:1.
+   ========================================================================== */
+
+[data-style="neumorphic"] {
+  --font-ui: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-heading: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+
+  --surface: #e8e8ee;
+  --canvas-bg: #e8e8ee;
+  --grid-dot: rgba(45, 43, 61, 0.13);
+
+  --neu-light: rgba(255, 255, 255, 0.8);
+  --neu-dark: rgba(163, 163, 175, 0.4);
+  --neu-shadow-raised-sm: -3px -3px 6px var(--neu-light), 3px 3px 6px var(--neu-dark);
+  --neu-shadow-raised: -6px -6px 12px var(--neu-light), 6px 6px 12px var(--neu-dark);
+  --neu-shadow-hover: -8px -8px 16px var(--neu-light), 8px 8px 16px var(--neu-dark);
+  --neu-shadow-inset: inset -4px -4px 8px var(--neu-light), inset 4px 4px 8px var(--neu-dark);
+
+  /* One surface for everything — zero outline borders */
+  --panel-bg: var(--surface);
+  --panel-solid: var(--surface);
+  --panel-border: transparent;
+  --panel-shadow: var(--neu-shadow-raised);
+  --panel-blur: 0px;
+
+  --header-bg: var(--surface);
+  --header-shadow: 0 6px 14px var(--neu-dark);
+
+  --btn-bg: var(--surface);
+  --btn-bg-hover: var(--surface);
+  --btn-border: transparent;
+  --btn-shadow: var(--neu-shadow-raised-sm);
+  --btn-shadow-hover: var(--neu-shadow-hover);
+  --btn-shadow-active: var(--neu-shadow-inset);
+
+  --input-bg: var(--surface);
+  --input-border: transparent;
+  --input-shadow: var(--neu-shadow-inset);
+
+  --accent: #b469e2;
+  --accent-text: #8f28cf;
+  --on-accent: #1a1824;
+  --accent-tint: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  --accent-glow: color-mix(in srgb, var(--accent) 35%, transparent);
+
+  --text-primary: #2d2b3d;
+  --text-secondary: #5a5870;
+  --text-muted: #68667c;
+
+  --success: #047854;
+  --warning: #9d5604;
+  --error: #ca2121;
+  --info: #1d4ed8;
+
+  --divider: rgba(0, 0, 0, 0.06);
+  --backdrop: rgba(45, 43, 61, 0.36);
+
+  --radius-sm: 10px;
+  --radius-md: 12px;
+  --radius-lg: 14px;
+  --radius-xl: 18px;
+
+  --node-shadow: drop-shadow(3px 3px 6px rgba(163, 163, 175, 0.45)) drop-shadow(-2px -2px 5px rgba(255, 255, 255, 0.75));
+  --node-shadow-selected: drop-shadow(0 0 10px var(--accent-glow));
+  --guide-color: #8f28cf;
+  --selection-fill: rgba(180, 105, 226, 0.14);
+  --selection-stroke: #8f28cf;
+  --port-bg: var(--surface);
+  --port-stroke: #8f28cf;
+  --link-label-bg: var(--surface);
+  --link-label-border: transparent;
+}
+
+[data-style="neumorphic"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #2d2839;
+  --canvas-bg: #2d2839;
+  --grid-dot: rgba(237, 232, 245, 0.13);
+
+  --neu-light: rgba(60, 52, 78, 0.7);
+  --neu-dark: rgba(18, 14, 28, 0.5);
+  --neu-shadow-raised-sm: -3px -3px 6px var(--neu-light), 3px 3px 6px var(--neu-dark);
+  --neu-shadow-raised: -6px -6px 12px var(--neu-light), 6px 6px 12px var(--neu-dark);
+  --neu-shadow-hover: -8px -8px 16px var(--neu-light), 8px 8px 16px var(--neu-dark);
+  --neu-shadow-inset: inset -4px -4px 8px var(--neu-light), inset 4px 4px 8px var(--neu-dark);
+
+  --panel-bg: var(--surface);
+  --panel-solid: var(--surface);
+  --panel-border: transparent;
+  --panel-shadow: var(--neu-shadow-raised);
+
+  --header-bg: var(--surface);
+  --header-shadow: 0 6px 14px var(--neu-dark);
+
+  --btn-bg: var(--surface);
+  --btn-bg-hover: var(--surface);
+  --btn-border: transparent;
+  --btn-shadow: var(--neu-shadow-raised-sm);
+  --btn-shadow-hover: var(--neu-shadow-hover);
+  --btn-shadow-active: var(--neu-shadow-inset);
+
+  --input-bg: var(--surface);
+  --input-border: transparent;
+  --input-shadow: var(--neu-shadow-inset);
+
+  --accent: #c38ce9;
+  --accent-text: #c38ce9;
+  --on-accent: #1a1824;
+  --accent-tint: color-mix(in srgb, var(--accent) 14%, var(--surface));
+  --accent-glow: color-mix(in srgb, var(--accent) 35%, transparent);
+
+  --text-primary: #ede8f5;
+  --text-secondary: #b0a8c4;
+  --text-muted: #958ea9;
+
+  --success: #10b981;
+  --warning: #f59e0b;
+  --error: #f26363;
+  --info: #60a5fa;
+
+  --divider: rgba(255, 255, 255, 0.06);
+  --backdrop: rgba(14, 11, 22, 0.58);
+
+  --node-shadow: drop-shadow(4px 4px 8px rgba(18, 14, 28, 0.55)) drop-shadow(-2px -2px 5px rgba(60, 52, 78, 0.55));
+  --node-shadow-selected: drop-shadow(0 0 12px var(--accent-glow));
+  --guide-color: #c38ce9;
+  --selection-fill: rgba(195, 140, 233, 0.16);
+  --selection-stroke: #c38ce9;
+  --port-bg: var(--surface);
+  --port-stroke: #c38ce9;
+  --link-label-bg: var(--surface);
+  --link-label-border: transparent;
+}
+
+/* ==========================================================================
+   Style 3: Warm Studio (Refined Editorial Paper & Ink)
+   ========================================================================== */
+
+[data-style="warm"] {
+  --font-ui: 'Outfit', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  --font-heading: 'Newsreader', Georgia, serif;
+
+  --surface: #efe7d8;
+  --canvas-bg: #f6f0e4;
+  --grid-dot: rgba(66, 48, 30, 0.15);
+
+  --panel-bg: rgba(252, 248, 240, 0.96);
+  --panel-solid: #fcf8f0;
+  --panel-border: rgba(66, 48, 30, 0.14);
+  --panel-shadow: 0 8px 24px rgba(58, 40, 22, 0.10), 0 1px 3px rgba(58, 40, 22, 0.06);
+  --panel-blur: 10px;
+
+  --header-bg: rgba(244, 236, 222, 0.96);
+  --header-shadow: 0 1px 0 rgba(66, 48, 30, 0.14);
+
+  --btn-bg: #fcf8f0;
+  --btn-bg-hover: #efe6d5;
+  --btn-border: rgba(66, 48, 30, 0.16);
+  --btn-shadow: 0 1px 2px rgba(58, 40, 22, 0.07);
+  --btn-shadow-hover: 0 3px 8px rgba(58, 40, 22, 0.12);
+  --btn-shadow-active: inset 0 1px 3px rgba(58, 40, 22, 0.16);
+
+  --input-bg: #f8f3e8;
+  --input-border: rgba(66, 48, 30, 0.18);
+  --input-shadow: inset 0 1px 2px rgba(58, 40, 22, 0.06);
+
+  --neu-light: rgba(255, 251, 242, 0.85);
+  --neu-dark: rgba(140, 118, 92, 0.35);
+
+  --accent: #b85226;
+  --accent-text: #9a4018;
+  --on-accent: #ffffff;
+  --accent-tint: color-mix(in srgb, var(--accent) 11%, var(--panel-solid));
+  --accent-glow: color-mix(in srgb, var(--accent) 30%, transparent);
+
+  --text-primary: #2a2118;
+  --text-secondary: #594a3b;
+  --text-muted: #726150;
+
+  --success: #216e4e;
+  --warning: #a35c0a;
+  --error: #b82c2c;
+  --info: #1d5b85;
+
+  --divider: rgba(66, 48, 30, 0.11);
+  --backdrop: rgba(42, 33, 24, 0.48);
+  --node-shadow: drop-shadow(0 3px 6px rgba(58, 40, 22, 0.14));
+  --node-shadow-selected: drop-shadow(0 6px 14px rgba(184, 82, 38, 0.28));
+  --guide-color: #b85226;
+  --selection-fill: rgba(184, 82, 38, 0.12);
+  --selection-stroke: #b85226;
+  --port-bg: #fcf8f0;
+  --port-stroke: #b85226;
+  --link-label-bg: rgba(252, 248, 240, 0.96);
+  --link-label-border: rgba(66, 48, 30, 0.18);
+}
+
+[data-style="warm"][data-theme="dark"] {
+  color-scheme: dark;
+
+  --surface: #221d18;
+  --canvas-bg: #1c1814;
+  --grid-dot: rgba(235, 220, 198, 0.14);
+
+  --panel-bg: rgba(44, 37, 31, 0.96);
+  --panel-solid: #2c251f;
+  --panel-border: rgba(235, 220, 198, 0.13);
+  --panel-shadow: 0 12px 32px rgba(0, 0, 0, 0.44);
+
+  --header-bg: rgba(36, 30, 25, 0.96);
+  --header-shadow: 0 1px 0 rgba(235, 220, 198, 0.11);
+
+  --btn-bg: #352d26;
+  --btn-bg-hover: #42382f;
+  --btn-border: rgba(235, 220, 198, 0.15);
+  --btn-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+  --btn-shadow-hover: 0 4px 10px rgba(0, 0, 0, 0.38);
+  --btn-shadow-active: inset 0 2px 4px rgba(0, 0, 0, 0.45);
+
+  --input-bg: #231e19;
+  --input-border: rgba(235, 220, 198, 0.16);
+  --input-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.4);
+
+  --neu-light: rgba(74, 62, 52, 0.65);
+  --neu-dark: rgba(12, 9, 6, 0.65);
+
+  --accent: #e58a54;
+  --accent-text: #eea172;
+  --on-accent: #1f1610;
+  --accent-tint: color-mix(in srgb, var(--accent) 16%, var(--panel-solid));
+  --accent-glow: color-mix(in srgb, var(--accent) 34%, transparent);
+
+  --text-primary: #f4ece1;
+  --text-secondary: #cbbca8;
+  --text-muted: #a69682;
+
+  --success: #4ade80;
+  --warning: #fbbf24;
+  --error: #f87171;
+  --info: #60a5fa;
+
+  --divider: rgba(235, 220, 198, 0.11);
+  --backdrop: rgba(12, 9, 6, 0.68);
+  --node-shadow: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.42));
+  --node-shadow-selected: drop-shadow(0 6px 16px rgba(229, 138, 84, 0.34));
+  --guide-color: #e58a54;
+  --selection-fill: rgba(229, 138, 84, 0.16);
+  --selection-stroke: #e58a54;
+  --port-bg: #2c251f;
+  --port-stroke: #e58a54;
+  --link-label-bg: rgba(44, 37, 31, 0.96);
+  --link-label-border: rgba(235, 220, 198, 0.18);
+}
+
+/* ---- Base Reset & Accessibility ---- */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+html,
+body {
+  height: 100%;
+  overflow: hidden;
+  background: var(--surface);
+  color: var(--text-primary);
+  font-family: var(--font-ui);
+  font-size: 14px;
+  line-height: 1.45;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+:where(button, input, select, textarea, a, summary, [role="button"], [tabindex]) {
+  font-family: inherit;
+  transition: var(--transition-ui);
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-text);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
