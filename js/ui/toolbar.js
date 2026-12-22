@@ -32,8 +32,8 @@ export function createToolbar(toolbarEl, multiBarEl, store, canvas) {
       <span class="toolbar-sep"></span>
 
       <div class="toolbar-group">
-        <button class="tool-btn icon-only" data-tool="select" aria-pressed="${tool === 'select'}" title="Select & Move (V)">${icon('pointer', 15)}</button>
-        <button class="tool-btn icon-only" data-tool="pan" aria-pressed="${tool === 'pan'}" title="Pan Canvas (H or hold Space)">${icon('hand', 15)}</button>
+        <button class="tool-btn icon-only" data-tool="select" aria-pressed="${tool === 'select'}" title="Select & Box-Select (V) — drag empty canvas to select multiple">${icon('pointer', 15)}</button>
+        <button class="tool-btn icon-only" data-tool="pan" aria-pressed="${tool === 'pan'}" title="Pan Canvas (H, hold Space, middle-drag, or right-drag)">${icon('hand', 15)}</button>
       </div>
 
       <span class="toolbar-sep"></span>
@@ -65,22 +65,26 @@ export function createToolbar(toolbarEl, multiBarEl, store, canvas) {
 
   function renderMultiBar() {
     const state = store.getState();
-    const count = state.selectedNodeIds.size;
-    if (state.mode !== 'edit' || count < 2) {
+    const nodeCount = state.selectedNodeIds.size;
+    const annCount = state.selectedAnnotationIds.size;
+    const totalCount = nodeCount + annCount;
+    if (state.mode !== 'edit' || totalCount < 2) {
       multiBarEl.hidden = true;
       return;
     }
     multiBarEl.hidden = false;
     multiBarEl.innerHTML = `
-      <span class="multiselect-count">${count} selected</span>
-      <span class="toolbar-sep"></span>
-      <button class="btn btn-sm" data-align="left" title="Align left edges">Left</button>
-      <button class="btn btn-sm" data-align="center-h" title="Align horizontal centers">Center H</button>
-      <button class="btn btn-sm" data-align="right" title="Align right edges">Right</button>
-      <button class="btn btn-sm" data-align="top" title="Align top edges">Top</button>
-      <button class="btn btn-sm" data-align="center-v" title="Align vertical middles">Middle V</button>
-      <button class="btn btn-sm" data-align="bottom" title="Align bottom edges">Bottom</button>
-      ${count >= 3 ? `
+      <span class="multiselect-count">${totalCount} selected</span>
+      ${nodeCount >= 2 ? `
+        <span class="toolbar-sep"></span>
+        <button class="btn btn-sm" data-align="left" title="Align left edges">Left</button>
+        <button class="btn btn-sm" data-align="center-h" title="Align horizontal centers">Center H</button>
+        <button class="btn btn-sm" data-align="right" title="Align right edges">Right</button>
+        <button class="btn btn-sm" data-align="top" title="Align top edges">Top</button>
+        <button class="btn btn-sm" data-align="center-v" title="Align vertical middles">Middle V</button>
+        <button class="btn btn-sm" data-align="bottom" title="Align bottom edges">Bottom</button>
+      ` : ''}
+      ${nodeCount >= 3 ? `
         <span class="toolbar-sep"></span>
         <button class="btn btn-sm" data-align="distribute-h" title="Distribute evenly horizontally">Dist H</button>
         <button class="btn btn-sm" data-align="distribute-v" title="Distribute evenly vertically">Dist V</button>

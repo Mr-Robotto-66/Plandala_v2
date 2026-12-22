@@ -7,10 +7,11 @@ import { showToast } from './toast.js';
 
 export function createInspector(hostEl, store) {
   function renderSelectionTab(state) {
-    const { doc, selectedNodeIds, selectedLinkId, selectedAnnotationId } = state;
+    const { doc, selectedNodeIds, selectedLinkId, selectedAnnotationIds } = state;
+    const totalMulti = selectedNodeIds.size + selectedAnnotationIds.size;
 
     // Single Node selected
-    if (selectedNodeIds.size === 1) {
+    if (selectedNodeIds.size === 1 && selectedAnnotationIds.size === 0) {
       const nodeId = [...selectedNodeIds][0];
       const node = doc.nodes.find(n => n.id === nodeId);
       if (!node) return '<div style="color:var(--text-muted)">Nothing selected.</div>';
@@ -77,26 +78,31 @@ export function createInspector(hostEl, store) {
       `;
     }
 
-    // Multiple Nodes selected
-    if (selectedNodeIds.size > 1) {
+    // Multiple items selected (nodes and/or annotations)
+    if (totalMulti > 1) {
+      const parts = [];
+      if (selectedNodeIds.size) parts.push(`${selectedNodeIds.size} step${selectedNodeIds.size === 1 ? '' : 's'}`);
+      if (selectedAnnotationIds.size) parts.push(`${selectedAnnotationIds.size} annotation${selectedAnnotationIds.size === 1 ? '' : 's'}`);
       return `
         <div class="section-card">
-          <div style="font-weight:600">${selectedNodeIds.size} steps selected</div>
-          <div style="font-size:12.5px;color:var(--text-muted)">Use the top bar to align or distribute, or apply a bulk Role / Type below.</div>
-          <div class="field-group">
-            <label class="field-label">Assign Role to All</label>
-            <select class="select" data-bulk-field="roleId">
-              <option value="">Choose role…</option>
-              ${doc.roles.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`).join('')}
-            </select>
-          </div>
-          <div class="field-group">
-            <label class="field-label">Assign Process Type to All</label>
-            <select class="select" data-bulk-field="processTypeId">
-              <option value="">Choose type…</option>
-              ${doc.processTypes.map(pt => `<option value="${escapeHtml(pt.id)}">${escapeHtml(pt.label)}</option>`).join('')}
-            </select>
-          </div>
+          <div style="font-weight:600">${parts.join(' & ')} selected</div>
+          <div style="font-size:12.5px;color:var(--text-muted)">Drag any selected item to move the whole group together, or use the top bar to align, duplicate, or delete.</div>
+          ${selectedNodeIds.size > 0 ? `
+            <div class="field-group">
+              <label class="field-label">Assign Role to Selected Steps</label>
+              <select class="select" data-bulk-field="roleId">
+                <option value="">Choose role…</option>
+                ${doc.roles.map(r => `<option value="${escapeHtml(r.id)}">${escapeHtml(r.name)}</option>`).join('')}
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Assign Process Type to Selected Steps</label>
+              <select class="select" data-bulk-field="processTypeId">
+                <option value="">Choose type…</option>
+                ${doc.processTypes.map(pt => `<option value="${escapeHtml(pt.id)}">${escapeHtml(pt.label)}</option>`).join('')}
+              </select>
+            </div>
+          ` : ''}
         </div>
         <div class="field-row">
           <button class="btn" data-ins-action="duplicate-sel">${icon('copy', 14)} Duplicate</button>
@@ -158,9 +164,10 @@ export function createInspector(hostEl, store) {
       `;
     }
 
-    // Annotation selected
-    if (selectedAnnotationId) {
-      const ann = doc.annotations.find(a => a.id === selectedAnnotationId);
+    // Single Annotation selected
+    if (selectedAnnotationIds.size === 1 && selectedNodeIds.size === 0) {
+      const annId = [...selectedAnnotationIds][0];
+      const ann = doc.annotations.find(a => a.id === annId);
       if (!ann) return '<div style="color:var(--text-muted)">Nothing selected.</div>';
       return `
         <div class="section-card">
@@ -400,9 +407,10 @@ export function createInspector(hostEl, store) {
     }
 
     const annToggle = e.target.closest('[data-ann-toggle]');
-    if (annToggle && state.selectedAnnotationId) {
+    if (annToggle && state.selectedAnnotationIds.size === 1) {
+      const annId = [...state.selectedAnnotationIds][0];
       const key = annToggle.getAttribute('data-ann-toggle');
-      const ann = state.doc.annotations.find(a => a.id === state.selectedAnnotationId);
+      const ann = state.doc.annotations.find(a => a.id === annId);
       if (ann) store.updateAnnotation(ann.id, { [key]: !ann[key] });
       return;
     }
@@ -449,12 +457,14 @@ export function createInspector(hostEl, store) {
       store.updateRole(t.getAttribute('data-role-color'), { color: t.value });
       return;
     }
-    if (t.hasAttribute('data-ann-field') && t.type === 'color' && state.selectedAnnotationId) {
-      store.updateAnnotation(state.selectedAnnotationId, { [t.getAttribute('data-ann-field')]: t.value }, { pushHistory: false });
+    if (t.hasAttribute('data-ann-field') && t.type === 'color' && state.selectedAnnotationIds.size === 1) {
+      const annId = [...state.selectedAnnotationIds][0];
+      store.updateAnnotation(annId, { [t.getAttribute('data-ann-field')]: t.value }, { pushHistory: false });
       return;
     }
-    if (t.hasAttribute('data-ann-num') && state.selectedAnnotationId) {
-      store.updateAnnotation(state.selectedAnnotationId, { [t.getAttribute('data-ann-num')]: Number(t.value) }, { pushHistory: false });
+    if (t.hasAttribute('data-ann-num') && state.selectedAnnotationIds.size === 1) {
+      const annId = [...state.selectedAnnotationIds][0];
+      store.updateAnnotation(annId, { [t.getAttribute('data-ann-num')]: Number(t.value) }, { pushHistory: false });
     }
   });
 
@@ -500,8 +510,9 @@ export function createInspector(hostEl, store) {
       store.updateLink(state.selectedLinkId, { [t.getAttribute('data-link-anchor')]: t.value || null });
       return;
     }
-    if (t.hasAttribute('data-ann-field') && state.selectedAnnotationId) {
-      store.updateAnnotation(state.selectedAnnotationId, { [t.getAttribute('data-ann-field')]: t.value });
+    if (t.hasAttribute('data-ann-field') && state.selectedAnnotationIds.size === 1) {
+      const annId = [...state.selectedAnnotationIds][0];
+      store.updateAnnotation(annId, { [t.getAttribute('data-ann-field')]: t.value });
       return;
     }
     if (t.hasAttribute('data-label-key')) {

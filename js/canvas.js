@@ -164,10 +164,10 @@ export function createCanvas(hostEl, store) {
   }
 
   function renderAnnotations(state) {
-    const { doc, selectedAnnotationId } = state;
+    const { doc, selectedAnnotationIds } = state;
     const list = draftAnn ? [...doc.annotations, draftAnn] : doc.annotations;
     layerAnnotations.innerHTML = list.map((a) => {
-      const isSelected = a.id === selectedAnnotationId;
+      const isSelected = selectedAnnotationIds.has(a.id);
       const dash = a.dashed ? 'stroke-dasharray="6 4"' : '';
       const op = a.opacity ?? 1;
       const stroke = a.stroke || '#64748b';
@@ -435,14 +435,46 @@ export function createCanvas(hostEl, store) {
     tooltipEl.setAttribute('aria-hidden', 'true');
   }
 
+  let suppressContextMenu = false;
+
+  function captureGroupDrag(updatedState, world, primaryNodeId = null) {
+    const nodeStartPositions = new Map();
+    for (const id of updatedState.selectedNodeIds) {
+      const n = updatedState.doc.nodes.find(x => x.id === id);
+      if (n) nodeStartPositions.set(id, { x: n.x, y: n.y });
+    }
+    const annStartPositions = new Map();
+    for (const id of updatedState.selectedAnnotationIds) {
+      const a = updatedState.doc.annotations.find(x => x.id === id);
+      if (a) annStartPositions.set(id, { x: a.x, y: a.y, x2: a.x2, y2: a.y2 });
+    }
+    const linkStartWaypoints = new Map();
+    for (const l of updatedState.doc.links) {
+      if (l.waypoints && l.waypoints.length && nodeStartPositions.has(l.source) && nodeStartPositions.has(l.target)) {
+        linkStartWaypoints.set(l.id, l.waypoints.map(wp => ({ x: wp.x, y: wp.y })));
+      }
+    }
+    return {
+      type: 'drag-selection',
+      primaryNodeId,
+      startWorld: world,
+      nodeStartPositions,
+      annStartPositions,
+      linkStartWaypoints,
+      moved: false,
+      snapshotTaken: false
+    };
+  }
+
   // ---- Pointer Events ----
   svg.addEventListener('pointerdown', (e) => {
     hideTooltip();
     const state = store.getState();
     const target = e.target;
 
-    // Middle click or Space+click or Pan tool => Pan
-    if (e.button === 1 || (e.button === 0 && (spacePressed || state.tool === 'pan'))) {
+    // Middle click, Right-click drag (except waypoint handle), Space+click, or Pan tool => Pan
+    const isRightPan = e.button === 2 && !target.classList.contains('waypoint-handle');
+    if (e.button === 1 || isRightPan || (e.button === 0 && (spacePressed || state.tool === 'pan'))) {
       e.preventDefault();
       svg.setPointerCapture(e.pointerId);
       interaction = {
@@ -450,7 +482,9 @@ export function createCanvas(hostEl, store) {
         startX: e.clientX,
         startY: e.clientY,
         camStartX: state.camera.x,
-        camStartY: state.camera.y
+        camStartY: state.camera.y,
+        isRightPan,
+        moved: false
       };
       updateCursor();
       return;
@@ -557,27 +591,15 @@ export function createCanvas(hostEl, store) {
         store.selectNode(nodeId, { additive: true, openInspector: false });
       } else if (!alreadySelected) {
         store.selectNode(nodeId, { additive: false, openInspector: true });
-      } else {
+      } else if (state.selectedNodeIds.size === 1 && state.selectedAnnotationIds.size === 0) {
         store.setInspector(true, 'selection');
       }
 
       const updatedState = store.getState();
-      const movingIds = [...updatedState.selectedNodeIds];
-      const startPositions = new Map();
-      for (const id of movingIds) {
-        const n = updatedState.doc.nodes.find(x => x.id === id);
-        if (n) startPositions.set(id, { x: n.x, y: n.y });
-      }
+      if (!updatedState.selectedNodeIds.has(nodeId)) return;
 
       svg.setPointerCapture(e.pointerId);
-      interaction = {
-        type: 'drag-nodes',
-        primaryId: nodeId,
-        startWorld: world,
-        startPositions,
-        moved: false,
-        snapshotTaken: false
-      };
+      interaction = captureGroupDrag(updatedState, world, nodeId);
       return;
     }
 
@@ -596,33 +618,34 @@ export function createCanvas(hostEl, store) {
     if (annGroup && state.mode === 'edit') {
       e.stopPropagation();
       const annId = annGroup.getAttribute('data-ann-id');
-      store.selectAnnotation(annId, { openInspector: true });
-      const ann = state.doc.annotations.find(a => a.id === annId);
-      if (ann) {
-        svg.setPointerCapture(e.pointerId);
-        interaction = {
-          type: 'drag-ann',
-          annId,
-          startWorld: world,
-          orig: { x: ann.x, y: ann.y, x2: ann.x2, y2: ann.y2 },
-          moved: false,
-          snapshotTaken: false
-        };
+      const alreadySelected = state.selectedAnnotationIds.has(annId);
+      if (e.shiftKey) {
+        store.selectAnnotation(annId, { additive: true, openInspector: false });
+      } else if (!alreadySelected) {
+        store.selectAnnotation(annId, { additive: false, openInspector: true });
+      } else if (state.selectedAnnotationIds.size === 1 && state.selectedNodeIds.size === 0) {
+        store.setInspector(true, 'selection');
       }
+
+      const updatedState = store.getState();
+      if (!updatedState.selectedAnnotationIds.has(annId)) return;
+
+      svg.setPointerCapture(e.pointerId);
+      interaction = captureGroupDrag(updatedState, world, null);
       return;
     }
 
-    // 8. Empty canvas: Shift+drag = Marquee Select (in Edit mode), otherwise Pan
-    if (state.mode === 'edit' && e.shiftKey) {
+    // 8. Empty canvas in Edit + Select tool: plain drag = Marquee box-select (Shift+drag adds to selection)
+    if (state.mode === 'edit' && state.tool === 'select') {
       e.preventDefault();
       svg.setPointerCapture(e.pointerId);
       marqueeBox = { x1: world.x, y1: world.y, x2: world.x, y2: world.y };
-      interaction = { type: 'marquee' };
+      interaction = { type: 'marquee', additive: e.shiftKey, startX: e.clientX, startY: e.clientY, moved: false };
       renderOverlay();
       return;
     }
 
-    // Pan on empty canvas (and clear selection if it turns out to be a simple click)
+    // Preview mode (or fallback): Pan on empty canvas (and clear selection on simple click)
     svg.setPointerCapture(e.pointerId);
     interaction = {
       type: 'pan',
@@ -662,7 +685,7 @@ export function createCanvas(hostEl, store) {
       return;
     }
 
-    if (interaction.type === 'drag-nodes') {
+    if (interaction.type === 'drag-selection') {
       const dx = world.x - interaction.startWorld.x;
       const dy = world.y - interaction.startWorld.y;
       if (!interaction.moved && Math.hypot(dx, dy) < 3) return;
@@ -672,27 +695,45 @@ export function createCanvas(hostEl, store) {
       }
       interaction.moved = true;
 
-      const primaryOrig = interaction.startPositions.get(interaction.primaryId);
-      const primaryNode = state.doc.nodes.find(n => n.id === interaction.primaryId);
-      const movingSet = new Set(interaction.startPositions.keys());
-      const otherNodes = state.doc.nodes.filter(n => !movingSet.has(n.id));
+      let sdx = dx;
+      let sdy = dy;
 
-      const snapped = computeAlignmentSnap(
-        primaryNode,
-        primaryOrig.x + dx,
-        primaryOrig.y + dy,
-        otherNodes,
-        state.doc
-      );
-      activeGuides = snapped.guides;
-      const sdx = snapped.x - primaryOrig.x;
-      const sdy = snapped.y - primaryOrig.y;
-
-      const positions = new Map();
-      for (const [id, orig] of interaction.startPositions.entries()) {
-        positions.set(id, { x: Math.round(orig.x + sdx), y: Math.round(orig.y + sdy) });
+      if (interaction.primaryNodeId && interaction.nodeStartPositions.has(interaction.primaryNodeId)) {
+        const primaryOrig = interaction.nodeStartPositions.get(interaction.primaryNodeId);
+        const primaryNode = state.doc.nodes.find(n => n.id === interaction.primaryNodeId);
+        const otherNodes = state.doc.nodes.filter(n => !interaction.nodeStartPositions.has(n.id));
+        const snapped = computeAlignmentSnap(
+          primaryNode,
+          primaryOrig.x + dx,
+          primaryOrig.y + dy,
+          otherNodes,
+          state.doc
+        );
+        activeGuides = snapped.guides;
+        sdx = snapped.x - primaryOrig.x;
+        sdy = snapped.y - primaryOrig.y;
+      } else if (state.doc.settings.snapToGrid && state.doc.settings.gridSize > 1) {
+        const g = state.doc.settings.gridSize;
+        sdx = Math.round(dx / g) * g;
+        sdy = Math.round(dy / g) * g;
       }
-      store.moveNodes(positions, { pushHistory: false });
+
+      const nodePositions = new Map();
+      for (const [id, orig] of interaction.nodeStartPositions.entries()) {
+        nodePositions.set(id, { x: Math.round(orig.x + sdx), y: Math.round(orig.y + sdy) });
+      }
+      const annPositions = new Map();
+      for (const [id, orig] of interaction.annStartPositions.entries()) {
+        const next = { x: Math.round(orig.x + sdx), y: Math.round(orig.y + sdy) };
+        if (orig.x2 !== undefined) next.x2 = Math.round(orig.x2 + sdx);
+        if (orig.y2 !== undefined) next.y2 = Math.round(orig.y2 + sdy);
+        annPositions.set(id, next);
+      }
+      const linkWaypoints = new Map();
+      for (const [id, wps] of interaction.linkStartWaypoints.entries()) {
+        linkWaypoints.set(id, wps.map(wp => ({ x: Math.round(wp.x + sdx), y: Math.round(wp.y + sdy) })));
+      }
+      store.moveSelection(nodePositions, annPositions, linkWaypoints, { pushHistory: false });
       return;
     }
 
@@ -723,6 +764,9 @@ export function createCanvas(hostEl, store) {
     }
 
     if (interaction.type === 'marquee') {
+      if (Math.hypot(e.clientX - interaction.startX, e.clientY - interaction.startY) > 4) {
+        interaction.moved = true;
+      }
       marqueeBox.x2 = world.x;
       marqueeBox.y2 = world.y;
       renderOverlay();
@@ -746,23 +790,6 @@ export function createCanvas(hostEl, store) {
       render();
       return;
     }
-
-    if (interaction.type === 'drag-ann') {
-      const dx = world.x - interaction.startWorld.x;
-      const dy = world.y - interaction.startWorld.y;
-      if (!interaction.moved && Math.hypot(dx, dy) < 3) return;
-      if (!interaction.snapshotTaken) {
-        store.pushSnapshotNow();
-        interaction.snapshotTaken = true;
-      }
-      interaction.moved = true;
-      const patch = { x: Math.round(interaction.orig.x + dx), y: Math.round(interaction.orig.y + dy) };
-      if (interaction.orig.x2 !== undefined) {
-        patch.x2 = Math.round(interaction.orig.x2 + dx);
-        patch.y2 = Math.round(interaction.orig.y2 + dy);
-      }
-      store.updateAnnotation(interaction.annId, patch, { pushHistory: false });
-    }
   });
 
   svg.addEventListener('pointerup', (e) => {
@@ -770,8 +797,9 @@ export function createCanvas(hostEl, store) {
     const state = store.getState();
     const world = clientToWorld(e.clientX, e.clientY);
 
-    if (interaction.type === 'pan' && interaction.clearOnClick && !interaction.moved) {
-      store.clearSelection();
+    if (interaction.type === 'pan') {
+      if (interaction.isRightPan && interaction.moved) suppressContextMenu = true;
+      if (interaction.clearOnClick && !interaction.moved) store.clearSelection();
     }
 
     if (interaction.type === 'connect') {
@@ -804,16 +832,23 @@ export function createCanvas(hostEl, store) {
     }
 
     if (interaction.type === 'marquee' && marqueeBox) {
-      const box = {
-        left: Math.min(marqueeBox.x1, marqueeBox.x2),
-        right: Math.max(marqueeBox.x1, marqueeBox.x2),
-        top: Math.min(marqueeBox.y1, marqueeBox.y2),
-        bottom: Math.max(marqueeBox.y1, marqueeBox.y2)
-      };
-      const hitIds = state.doc.nodes
-        .filter(n => rectsIntersect(getNodeBounds(n, state.doc), box))
-        .map(n => n.id);
-      store.selectMultipleNodes(hitIds);
+      if (!interaction.moved) {
+        if (!interaction.additive) store.clearSelection();
+      } else {
+        const box = {
+          left: Math.min(marqueeBox.x1, marqueeBox.x2),
+          right: Math.max(marqueeBox.x1, marqueeBox.x2),
+          top: Math.min(marqueeBox.y1, marqueeBox.y2),
+          bottom: Math.max(marqueeBox.y1, marqueeBox.y2)
+        };
+        const hitNodeIds = state.doc.nodes
+          .filter(n => rectsIntersect(getNodeBounds(n, state.doc), box))
+          .map(n => n.id);
+        const hitAnnIds = state.doc.annotations
+          .filter(a => rectsIntersect(getAnnotationBounds(a), box))
+          .map(a => a.id);
+        store.selectMultipleNodes(hitNodeIds, hitAnnIds, { additive: interaction.additive });
+      }
       marqueeBox = null;
     }
 
@@ -868,8 +903,13 @@ export function createCanvas(hostEl, store) {
     setTimeout(() => openInlineEditor(id), 30);
   });
 
-  // Right-click waypoint removes it
+  // Right-click waypoint removes it; suppress menu after right-drag pan
   svg.addEventListener('contextmenu', (e) => {
+    if (suppressContextMenu) {
+      e.preventDefault();
+      suppressContextMenu = false;
+      return;
+    }
     if (e.target.classList.contains('waypoint-handle')) {
       e.preventDefault();
       const linkId = e.target.getAttribute('data-link-id');

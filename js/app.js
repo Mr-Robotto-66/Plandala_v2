@@ -196,7 +196,10 @@ async function init() {
     }
     if (mod && e.key.toLowerCase() === 'a' && state.mode === 'edit') {
       e.preventDefault();
-      store.selectMultipleNodes(state.doc.nodes.map(n => n.id));
+      store.selectMultipleNodes(
+        state.doc.nodes.map(n => n.id),
+        state.doc.annotations.map(a => a.id)
+      );
       return;
     }
 

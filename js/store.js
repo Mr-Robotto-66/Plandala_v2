@@ -22,7 +22,7 @@ export function createStore({ onAutoSave } = {}) {
     },
     selectedNodeIds: new Set(),
     selectedLinkId: null,
-    selectedAnnotationId: null,
+    selectedAnnotationIds: new Set(),
     inspectorOpen: false,
     inspectorTab: 'selection',  // 'selection' | 'settings'
     viewerPanelNodeId: null,
@@ -125,12 +125,11 @@ export function createStore({ onAutoSave } = {}) {
 
   function pruneSelection() {
     const nodeIds = new Set(state.doc.nodes.map(n => n.id));
+    const annIds = new Set(state.doc.annotations.map(a => a.id));
     state.selectedNodeIds = new Set([...state.selectedNodeIds].filter(id => nodeIds.has(id)));
+    state.selectedAnnotationIds = new Set([...state.selectedAnnotationIds].filter(id => annIds.has(id)));
     if (state.selectedLinkId && !state.doc.links.some(l => l.id === state.selectedLinkId)) {
       state.selectedLinkId = null;
-    }
-    if (state.selectedAnnotationId && !state.doc.annotations.some(a => a.id === state.selectedAnnotationId)) {
-      state.selectedAnnotationId = null;
     }
     if (state.viewerPanelNodeId && !nodeIds.has(state.viewerPanelNodeId)) {
       state.viewerPanelNodeId = null;
@@ -145,7 +144,7 @@ export function createStore({ onAutoSave } = {}) {
     state.doc = structuredClone(doc);
     state.selectedNodeIds = new Set();
     state.selectedLinkId = null;
-    state.selectedAnnotationId = null;
+    state.selectedAnnotationIds = new Set();
     state.viewerPanelNodeId = null;
     state.filters = { roleId: null, processTypeId: null, hasResources: false, query: '' };
     state.linkedFileName = linkedFileName;
@@ -160,7 +159,7 @@ export function createStore({ onAutoSave } = {}) {
       state.inspectorOpen = false;
       state.selectedNodeIds = new Set();
       state.selectedLinkId = null;
-      state.selectedAnnotationId = null;
+      state.selectedAnnotationIds = new Set();
       state.tool = 'select';
     } else {
       state.viewerPanelNodeId = null;
@@ -207,14 +206,13 @@ export function createStore({ onAutoSave } = {}) {
   function clearSelection() {
     state.selectedNodeIds = new Set();
     state.selectedLinkId = null;
-    state.selectedAnnotationId = null;
+    state.selectedAnnotationIds = new Set();
     state.viewerPanelNodeId = null;
     emit('selection');
   }
 
   function selectNode(id, { additive = false, openInspector = false } = {}) {
     state.selectedLinkId = null;
-    state.selectedAnnotationId = null;
     if (additive) {
       const next = new Set(state.selectedNodeIds);
       if (next.has(id)) next.delete(id);
@@ -222,6 +220,7 @@ export function createStore({ onAutoSave } = {}) {
       state.selectedNodeIds = next;
     } else {
       state.selectedNodeIds = new Set([id]);
+      state.selectedAnnotationIds = new Set();
     }
     if (openInspector && state.mode === 'edit') {
       state.inspectorOpen = true;
@@ -230,16 +229,25 @@ export function createStore({ onAutoSave } = {}) {
     emit('selection');
   }
 
-  function selectMultipleNodes(ids) {
-    state.selectedNodeIds = new Set(ids);
+  function selectMultipleNodes(nodeIds, annIds = [], { additive = false } = {}) {
     state.selectedLinkId = null;
-    state.selectedAnnotationId = null;
+    if (additive) {
+      const nextNodes = new Set(state.selectedNodeIds);
+      nodeIds.forEach(id => nextNodes.add(id));
+      const nextAnns = new Set(state.selectedAnnotationIds);
+      annIds.forEach(id => nextAnns.add(id));
+      state.selectedNodeIds = nextNodes;
+      state.selectedAnnotationIds = nextAnns;
+    } else {
+      state.selectedNodeIds = new Set(nodeIds);
+      state.selectedAnnotationIds = new Set(annIds);
+    }
     emit('selection');
   }
 
   function selectLink(id, { openInspector = true } = {}) {
     state.selectedNodeIds = new Set();
-    state.selectedAnnotationId = null;
+    state.selectedAnnotationIds = new Set();
     state.selectedLinkId = id;
     if (openInspector && state.mode === 'edit') {
       state.inspectorOpen = true;
@@ -248,11 +256,18 @@ export function createStore({ onAutoSave } = {}) {
     emit('selection');
   }
 
-  function selectAnnotation(id, { openInspector = true } = {}) {
-    state.selectedNodeIds = new Set();
+  function selectAnnotation(id, { additive = false, openInspector = true } = {}) {
     state.selectedLinkId = null;
-    state.selectedAnnotationId = id;
-    if (openInspector && state.mode === 'edit') {
+    if (additive) {
+      const next = new Set(state.selectedAnnotationIds);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      state.selectedAnnotationIds = next;
+    } else {
+      state.selectedNodeIds = new Set();
+      state.selectedAnnotationIds = new Set([id]);
+    }
+    if (openInspector && state.mode === 'edit' && !additive) {
       state.inspectorOpen = true;
       state.inspectorTab = 'selection';
     }
@@ -302,12 +317,35 @@ export function createStore({ onAutoSave } = {}) {
   }
 
   function moveNodes(positionsMap, { pushHistory = true } = {}) {
+    moveSelection(positionsMap, null, null, { pushHistory });
+  }
+
+  function moveSelection(nodePositions, annPositions, linkWaypoints, { pushHistory = true } = {}) {
     commitDoc((d) => {
-      for (const node of d.nodes) {
-        const pos = positionsMap.get(node.id);
-        if (pos) {
-          node.x = pos.x;
-          node.y = pos.y;
+      if (nodePositions && nodePositions.size) {
+        for (const node of d.nodes) {
+          const pos = nodePositions.get(node.id);
+          if (pos) {
+            node.x = pos.x;
+            node.y = pos.y;
+          }
+        }
+      }
+      if (annPositions && annPositions.size) {
+        for (const ann of d.annotations) {
+          const pos = annPositions.get(ann.id);
+          if (pos) {
+            ann.x = pos.x;
+            ann.y = pos.y;
+            if (pos.x2 !== undefined) ann.x2 = pos.x2;
+            if (pos.y2 !== undefined) ann.y2 = pos.y2;
+          }
+        }
+      }
+      if (linkWaypoints && linkWaypoints.size) {
+        for (const link of d.links) {
+          const wps = linkWaypoints.get(link.id);
+          if (wps) link.waypoints = wps;
         }
       }
     }, { pushHistory, reason: 'move-nodes' });
@@ -354,12 +392,12 @@ export function createStore({ onAutoSave } = {}) {
   function deleteSelection() {
     const hasNodes = state.selectedNodeIds.size > 0;
     const hasLink = Boolean(state.selectedLinkId);
-    const hasAnn = Boolean(state.selectedAnnotationId);
-    if (!hasNodes && !hasLink && !hasAnn) return false;
+    const hasAnns = state.selectedAnnotationIds.size > 0;
+    if (!hasNodes && !hasLink && !hasAnns) return false;
 
     const toDeleteNodes = new Set(state.selectedNodeIds);
     const delLinkId = state.selectedLinkId;
-    const delAnnId = state.selectedAnnotationId;
+    const toDeleteAnns = new Set(state.selectedAnnotationIds);
 
     commitDoc((d) => {
       if (toDeleteNodes.size) {
@@ -369,8 +407,8 @@ export function createStore({ onAutoSave } = {}) {
       if (delLinkId) {
         d.links = d.links.filter(l => l.id !== delLinkId);
       }
-      if (delAnnId) {
-        d.annotations = d.annotations.filter(a => a.id !== delAnnId);
+      if (toDeleteAnns.size) {
+        d.annotations = d.annotations.filter(a => !toDeleteAnns.has(a.id));
       }
     }, { reason: 'delete' });
 
@@ -380,26 +418,29 @@ export function createStore({ onAutoSave } = {}) {
 
   // ---- Copy / Paste / Duplicate ----
   function copySelection() {
-    if (!state.selectedNodeIds.size) return false;
+    if (!state.selectedNodeIds.size && !state.selectedAnnotationIds.size) return false;
     const ids = new Set(state.selectedNodeIds);
+    const annIds = new Set(state.selectedAnnotationIds);
     const nodes = state.doc.nodes.filter(n => ids.has(n.id)).map(n => structuredClone(n));
     const links = state.doc.links.filter(l => ids.has(l.source) && ids.has(l.target)).map(l => structuredClone(l));
-    clipboard = { nodes, links, pasteCount: 0 };
+    const annotations = state.doc.annotations.filter(a => annIds.has(a.id)).map(a => structuredClone(a));
+    clipboard = { nodes, links, annotations, pasteCount: 0 };
     return true;
   }
 
   function pasteClipboard() {
-    if (!clipboard || !clipboard.nodes.length) return false;
+    if (!clipboard || (!clipboard.nodes.length && !(clipboard.annotations && clipboard.annotations.length))) return false;
     clipboard.pasteCount += 1;
     const offset = clipboard.pasteCount * 36;
     const idMap = new Map();
-    const newIds = [];
+    const newNodeIds = [];
+    const newAnnIds = [];
 
     commitDoc((d) => {
       for (const n of clipboard.nodes) {
         const nid = uid('node');
         idMap.set(n.id, nid);
-        newIds.push(nid);
+        newNodeIds.push(nid);
         d.nodes.push({ ...structuredClone(n), id: nid, x: n.x + offset, y: n.y + offset });
       }
       for (const l of clipboard.links) {
@@ -411,9 +452,17 @@ export function createStore({ onAutoSave } = {}) {
           waypoints: (l.waypoints || []).map(wp => ({ x: wp.x + offset, y: wp.y + offset }))
         });
       }
+      for (const a of (clipboard.annotations || [])) {
+        const aid = uid('ann');
+        newAnnIds.push(aid);
+        const copy = { ...structuredClone(a), id: aid, x: a.x + offset, y: a.y + offset };
+        if (copy.x2 !== undefined) copy.x2 += offset;
+        if (copy.y2 !== undefined) copy.y2 += offset;
+        d.annotations.push(copy);
+      }
     }, { reason: 'paste' });
 
-    selectMultipleNodes(newIds);
+    selectMultipleNodes(newNodeIds, newAnnIds);
     return true;
   }
 
@@ -580,6 +629,7 @@ export function createStore({ onAutoSave } = {}) {
     addNode,
     updateNode,
     moveNodes,
+    moveSelection,
     addLink,
     updateLink,
     addAnnotation,
